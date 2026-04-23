@@ -2,7 +2,23 @@
 
 A single-file Node.js rate limiter that prevents AI agents from spam-flagging, over-committing, or hammering external APIs. Records actions to a rolling JSON log, checks counts against configurable per-action thresholds, and exits with a structured status code so any shell or script can gate on the result.
 
-> Part of [The Agent Crafting Table](https://github.com/The-Agent-Crafting-Table) — standalone agent system components for Claude Code.
+> Part of [The Agent Crafting Table](https://github.com/Agent-Crafting-Table) — standalone Claude Code agent components.
+
+## Drop-in
+
+```bash
+# Copy to your agent workspace
+cp activity-guard.js /your/workspace/scripts/activity-guard.js
+```
+
+Add to your `CLAUDE.md` (or `AGENTS.md`):
+
+```markdown
+## Activity Guard
+- Check before: git commits, pushes, emails, API calls
+- `node scripts/activity-guard.js check <action>` → WARN: batch remaining | BLOCK: stop
+- Log after: `node scripts/activity-guard.js log <action> "description"`
+```
 
 ## Why
 
@@ -34,7 +50,7 @@ node activity-guard.js log git_commit "feat: add user auth"
 node activity-guard.js status
 ```
 
-### In a Claude Code CLAUDE.md (or any shell script)
+### In a CLAUDE.md or shell script
 
 ```bash
 # Before committing:
@@ -56,51 +72,3 @@ node scripts/activity-guard.js log git_commit "message"
 - Node.js 16+
 - Zero runtime dependencies
 - Creates `data/activity-log.json` relative to the script's parent directory
-
-## Default Thresholds
-
-| Action | Max | Window | Warn at |
-|---|---|---|---|
-| `git_commit` | 3 | 24h | 2 |
-| `git_push` | 5 | 24h | 3 |
-| `api_call:github` | 20 | 1h | 15 |
-| `api_call:discord` | 30 | 1h | 25 |
-| `api_call:gmail` | 20 | 1h | 15 |
-| `email_sent` | 10 | 24h | 7 |
-| `cron_trigger` | 10 | 1h | 8 |
-| `file_delete` | 20 | 24h | 15 |
-
-Change these in the `THRESHOLDS` object at the top of the file. Add any action name you want tracked — actions without a threshold entry always return OK.
-
-## Log Format
-
-`data/activity-log.json` is a flat JSON array, pruned to 7 days on every write:
-
-```json
-[
-  { "ts": 1713523200, "action": "git_commit", "note": "feat: add auth", "date": "2026-04-19" },
-  { "ts": 1713526800, "action": "api_call:github", "note": "PR #42", "date": "2026-04-19" }
-]
-```
-
-## Customizing Action Names
-
-Action names are freeform strings. Use namespacing (`api_call:github`, `api_call:stripe`) to group related actions under different limits. The `check` and `log` commands both accept any string — only names with entries in `THRESHOLDS` are rate-limited; others are logged but always return OK.
-
-## Status View
-
-```
-📊 Activity Guard Status
-
-  ✅ git_commit           1/3 today
-  ⚠️  api_call:github     16/20 last 1h
-
-  Thresholds:
-    git_commit             max=3 warn=2 window=24h
-    git_push               max=5 warn=3 window=24h
-    ...
-
-  Recent entries (latest first):
-    2026-04-19 14:32  git_commit  — feat: add auth
-    2026-04-19 14:15  api_call:github  — PR #42
-```
