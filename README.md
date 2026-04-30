@@ -4,6 +4,60 @@ A single-file Node.js rate limiter that prevents AI agents from spam-flagging, o
 
 > Part of [The Agent Crafting Table](https://github.com/Agent-Crafting-Table) — standalone Claude Code agent components.
 
+## How It Works
+
+```mermaid
+flowchart TD
+    A[Agent wants to perform action
+e.g. git_commit, email_sent, api_call] --> B[activity-guard.js check action]
+    B --> C[Read data/activity-log.json
+rolling 7-day log]
+    C --> D[Count actions in window
+per configured threshold]
+
+    D --> E{Compare to limits}
+    E -->|count < soft threshold| F[exit 0: OK
+action within limits]
+    E -->|count >= soft threshold
+< hard limit| G[exit 1: WARN
+approaching limit — batch remaining work]
+    E -->|count >= hard limit| H[exit 2: BLOCK
+limit reached — do not proceed]
+
+    F --> I[Agent proceeds]
+    I --> J[activity-guard.js log action description]
+    J --> K[Append to activity-log.json
+with timestamp]
+
+    G --> L{Agent decides}
+    L -->|batch remaining| I
+    L -->|stop| M[Agent halts, schedules for later]
+    H --> M
+
+    subgraph "Rolling Window"
+        C --> C1[Prune entries older than window
+e.g. last 24h or last 1h]
+        C1 --> D
+    end
+```
+
+```mermaid
+graph LR
+    subgraph "Default Thresholds"
+        T1[git_commit: 3/day]
+        T2[git_push: 2/day]
+        T3[email_sent: 10/day]
+        T4[api_call:github: 20/hour]
+        T5[api_call:external: 50/hour]
+    end
+
+    subgraph "Status Output"
+        S1["✅ OK: git_commit (1/3 today)"]
+        S2["⚠️  WARN: api_call:github (16/20 last 1h)"]
+        S3["🚫 BLOCK: email_sent (10/10 today)"]
+    end
+```
+
 ## Drop-in
 
 ```bash
